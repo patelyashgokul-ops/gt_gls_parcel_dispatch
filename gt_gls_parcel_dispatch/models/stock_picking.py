@@ -6,7 +6,7 @@ from uuid import uuid4
 from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, LockError, ValidationError
 
 from .account import OPERATOR
 
@@ -96,7 +96,10 @@ class Picking(models.Model):
 
     def _prepare_gls(self, refresh=None):
         self._gls_access()
-        self.lock_for_update()
+        try:
+            self.lock_for_update()
+        except LockError as exc:
+            raise ValidationError(_('Another operation is updating this delivery. Reopen it shortly.')) from exc
         Shipment = self.env['gt.gls.shipment']
         try:
             with self.env.cr.savepoint():
@@ -109,6 +112,7 @@ class Picking(models.Model):
                     if refresh != current:
                         raise ValidationError(_('Refresh the current preparation only.'))
                     current._update({'current_candidate': False})
+                    current.flush_recordset(['current_candidate'])
                 elif refresh is not None:
                     raise ValidationError(_('This preparation has already been superseded.'))
                 vals.update(name='S' + uuid4().hex.upper(), prepared_by_id=self.env.uid,
@@ -122,4 +126,6 @@ class Picking(models.Model):
                     self.env['gt.gls.parcel']._insert(parcel)
                 return shipment._open()
         except UniqueViolation as exc:
+            if exc.diag.constraint_name != 'gt_gls_shipment_candidate':
+                raise
             raise ValidationError(_('Concurrent GLS preparation detected. Reopen the delivery.')) from exc

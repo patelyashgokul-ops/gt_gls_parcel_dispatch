@@ -102,3 +102,118 @@ class TestDispatch(DispatchCase):
         picking.sudo().move_line_ids.quantity = 2
         with self.assertRaisesRegex(ValidationError, 'outdated'):
             refreshed.action_ready()
+
+    def test_21_reference(self):
+        secret = self.env['gt.gls.account.secret'].with_user(self.manager).create({
+            'account_id': self.accounts[self.a].id, 'reference': 'GT_GLS_SECRET_FIXTURE'})
+        secret.write({'reference': 'GT_GLS_SECRET_ROTATED'})
+        with self.assertRaises(AccessError):
+            secret.with_user(self.operator).read(['reference'])
+        with self.assertRaises(AccessError):
+            self.accounts[self.a].with_user(self.operator).read(['secret_ids'])
+        with self.assertRaises(AccessError):
+            self.accounts[self.a].with_user(self.operator).write({'active': False})
+
+    def test_22_23_protection(self):
+        picking = self.delivery().with_context(default_remote_track_id='fake', default_booking_state='booked')
+        shipment = self.prepare(picking)
+        parcel = shipment.parcel_ids
+        self.assertFalse(parcel.remote_track_id)
+        self.assertEqual(parcel.booking_state, 'draft')
+        for record, vals in [(parcel, {'remote_track_id': 'fake'}), (parcel, {'booking_state': 'booked'}),
+                             (parcel, {'cancellation_state': 'confirmed'}), (shipment, {'preparation_state': 'ready'}),
+                             (shipment, {'parcel_ids': [Command.unlink(parcel.id)]})]:
+            with self.assertRaises(AccessError):
+                record.with_context(gls_internal=True).write(vals)
+        with self.assertRaises(AccessError):
+            parcel.create({'remote_track_id': 'fake', 'shipment_id': shipment.id})
+        with self.assertRaises(AccessError):
+            parcel.event_ids.create({'provider_status': 'fake'})
+        with self.assertRaises(AccessError):
+            shipment.unlink()
+        event = self.env['gt.gls.tracking.event']._append_event(parcel.sudo(), 'NEW', fields.Datetime.now())
+        self.assertEqual(event.normalized_status, 'unrecognized')
+        with self.assertRaises(AccessError):
+            event.with_user(self.manager).write({'provider_status': 'edited'})
+
+    def test_24_audit(self):
+        shipment = self.prepare(self.delivery())
+        op = self.env['gt.gls.operation']._insert(dict(operation_type='create', account_id=shipment.account_id.id,
+            environment='test', shipment_id=shipment.id, request_fingerprint='a' * 64))
+        self.assertEqual(op.with_user(self.manager).read(['operation_state'])[0]['operation_state'], 'queued')
+        with self.assertRaises(AccessError):
+            op.with_user(self.operator).read()
+        for user in (self.operator, self.manager):
+            with self.assertRaises(AccessError):
+                op.with_user(user).write({'operation_state': 'succeeded'})
+            with self.assertRaises(AccessError):
+                op.with_user(user).unlink()
+        with self.assertRaises(ValidationError):
+            shipment.action_ready()
+
+    def test_25_26_companies(self):
+        shipment = self.prepare(self.delivery(company=self.b))
+        for record in (shipment, shipment.parcel_ids, self.accounts[self.b]):
+            for user in (self.operator, self.manager, self.multi):
+                limited = record.with_user(user).with_context(allowed_company_ids=[self.a.id])
+                with self.assertRaises(AccessError):
+                    limited.read(['name'])
+                self.assertFalse(limited.search([('id', '=', record.id)]))
+            both = record.with_user(self.multi).with_context(allowed_company_ids=[self.b.id, self.a.id])
+            self.assertTrue(both.read(['name']))
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.carriers[self.a].write({'gls_account_id': self.accounts[self.b].id})
+        with self.assertRaises(AccessError):
+            shipment.picking_id.with_user(self.operator).with_context(allowed_company_ids=[self.a.id]).action_prepare_gls()
+
+    def test_27_28_attachment(self):
+        parcel = self.prepare(self.delivery()).parcel_ids
+        attachment = self.env['ir.attachment'].create(dict(name='access-test.pdf', raw=b'%PDF-test',
+            res_model=parcel._name, res_id=parcel.id, company_id=self.b.id, mimetype='application/pdf'))
+        with self.assertRaises(AccessError):
+            parcel.write({'label_attachment_id': attachment.id})
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            parcel.sudo()._update({'label_attachment_id': attachment.id})
+        attachment.company_id = self.a
+        for user in (self.operator, self.manager, self.other):
+            file = attachment.with_user(user)
+            with self.assertRaises(AccessError):
+                file.read(['raw'])
+            with self.assertRaises(AccessError):
+                file.write({'public': True})
+            self.assertFalse(file.search([('id', '=', file.id)]))
+
+    def test_29_identity(self):
+        shipment = self.prepare(self.delivery())
+        with self.assertRaises(ValidationError):
+            shipment.account_id.with_user(self.manager).write({'environment': 'production'})
+        self.assertEqual(shipment.environment, 'test')
+
+    def test_30_31_stock(self):
+        picking = self.delivery(3)
+        def snapshot():
+            return (picking.state, picking.move_ids.read(['quantity', 'product_uom_qty', 'state', 'picked']),
+                    picking.move_line_ids.read(['quantity', 'picked', 'result_package_id', 'state']))
+        before = snapshot()
+        with patch('requests.sessions.Session.request', side_effect=AssertionError('Unexpected HTTP')):
+            shipment = self.prepare(picking)
+            shipment.action_ready()
+        self.assertFalse(shipment.sudo().operation_ids or shipment.event_ids)
+        self.assertEqual(snapshot(), before)
+
+    def test_32_unrelated(self):
+        picking = self.delivery()
+        self.carriers[self.a].gls_account_id = False
+        self.assertFalse(picking.gls_account_id)
+        self.assertEqual(picking.carrier_id.delivery_type, 'fixed')
+        with self.assertRaises(ValidationError):
+            picking.action_prepare_gls()
+        self.assertFalse(picking.gls_shipment_ids)
+
+    def test_33_offline(self):
+        for method, args in [(api.authenticate, (None,)), (api.create_shipment, (None,)),
+                             (api.cancel_parcel, (None,)), (api.get_parcel_details, (None,)),
+                             (api.find_parcels, (None, None)), (api.parse_shipment_response, (None, None))]:
+            with self.assertRaises(UnsupportedCapability):
+                method(*args)
+        self.assertNotIn('sensitive', api.sanitize_error(Exception('sensitive')))
