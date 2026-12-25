@@ -256,7 +256,8 @@
                         </group>
                     </group>
                     <group>
-                        <field name="weight_kg" readonly="preparation_state != 'draft'"/>
+                        <field name="current_candidate" invisible="1"/>
+                        <field name="weight_kg" readonly="preparation_state != 'draft' or not current_candidate"/>
                     </group>
                     <field name="event_ids" readonly="1"/>
                 </sheet>

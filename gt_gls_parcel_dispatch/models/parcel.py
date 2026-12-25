@@ -23,6 +23,7 @@ class Parcel(models.Model):
     sequence = fields.Integer(required=True)
     weight_kg = fields.Float(string='Weight (kg)', help='Enter a measured weight when no reliable shipping weight is available.')
     preparation_state = fields.Selection(related='shipment_id.preparation_state', store=True)
+    current_candidate = fields.Boolean(related='shipment_id.current_candidate', store=True)
     booking_state = fields.Selection(PREPARATION + [('pending', 'Submission pending'), ('booked', 'Booked'),
                                                    ('rejected', 'Rejected'), ('uncertain', 'Uncertain')],
                                      required=True, default='draft')
@@ -45,6 +46,8 @@ class Parcel(models.Model):
 
     _reference = models.Constraint('UNIQUE(name)', 'Duplicate parcel reference.')
     _source = models.UniqueIndex('(shipment_id, COALESCE(source_package_id, 0))', 'Duplicate package candidate.')
+    _physical = models.UniqueIndex('(source_package_id) WHERE current_candidate AND source_package_id IS NOT NULL',
+                                   'This physical package already belongs to a current GLS preparation.')
     _track = models.Constraint('UNIQUE(account_id, environment, remote_track_id)', 'Duplicate GLS TrackID.')
     _weight = models.Constraint("CHECK(weight_kg IS NULL OR (weight_kg > 0 AND weight_kg < 'Infinity'::float8))",
                                 'Weight must be finite and positive.')

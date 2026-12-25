@@ -291,3 +291,12 @@ class TestDispatch(DispatchCase):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.env['gt.gls.operation']._insert(dict(operation_type='create', account_id=self.accounts[self.b].id,
                 environment='test', shipment_id=shipment.id, request_fingerprint='b' * 64))
+
+    def test_package_in_two_deliveries(self):
+        first = self.delivery()
+        second = self.delivery()
+        second.sudo().move_line_ids.result_package_id = first.move_line_ids.result_package_id
+        self.prepare(first)
+        with self.assertRaisesRegex(ValidationError, 'another current'):
+            self.prepare(second)
+        self.assertFalse(second.gls_shipment_ids)

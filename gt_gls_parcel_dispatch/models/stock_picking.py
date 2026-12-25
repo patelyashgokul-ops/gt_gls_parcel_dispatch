@@ -113,8 +113,15 @@ class Picking(models.Model):
                         raise ValidationError(_('Refresh the current preparation only.'))
                     current._update({'current_candidate': False})
                     current.flush_recordset(['current_candidate'])
+                    current.parcel_ids.flush_recordset(['current_candidate'])
                 elif refresh is not None:
                     raise ValidationError(_('This preparation has already been superseded.'))
+                # Check only the existence of conflicts, including deliveries hidden by stock rules.
+                package_ids = [key for key in weights if key]
+                if package_ids and self.env['gt.gls.parcel'].sudo().search_count([
+                    ('source_package_id', 'in', package_ids), ('current_candidate', '=', True),
+                ], limit=1):
+                    raise ValidationError(_('A package already belongs to another current GLS preparation.'))
                 vals.update(name='S' + uuid4().hex.upper(), prepared_by_id=self.env.uid,
                             prepared_at=fields.Datetime.now(), shipping_date=fields.Date.today())
                 shipment = Shipment._insert(vals)
@@ -126,6 +133,8 @@ class Picking(models.Model):
                     self.env['gt.gls.parcel']._insert(parcel)
                 return shipment._open()
         except UniqueViolation as exc:
+            if exc.diag.constraint_name == 'gt_gls_parcel_physical':
+                raise ValidationError(_('A package already belongs to another current GLS preparation.')) from exc
             if exc.diag.constraint_name != 'gt_gls_shipment_candidate':
                 raise
             raise ValidationError(_('Concurrent GLS preparation detected. Reopen the delivery.')) from exc

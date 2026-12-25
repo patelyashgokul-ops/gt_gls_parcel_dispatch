@@ -77,7 +77,7 @@ class Operation(models.Model):
                                        required=True, default='queued')
     request_fingerprint = fields.Char(required=True)
     attempt_count = fields.Integer()
-    requested_by_id = fields.Many2one('res.users', default=lambda self: self.env.user, required=True)
+    requested_by_id = fields.Many2one('res.users', default=lambda self: self.env.uid, required=True)
     requested_at = fields.Datetime(default=fields.Datetime.now, required=True)
     started_at = fields.Datetime()
     completed_at = fields.Datetime()

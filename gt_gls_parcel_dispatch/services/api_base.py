@@ -7,7 +7,8 @@ from . import exceptions as errors
 
 
 def validate_configuration(account):
-    if account.api_profile != 'de_web' or account.origin_country_id.code != 'DE' or account.label_format != 'pdf':
+    if (account.api_profile != 'de_web' or account.origin_country_id.code != 'DE'
+            or account.label_format != 'pdf' or account.environment not in ('test', 'production')):
         raise errors.ConfigurationError('Select Germany and the PDF ShipIT webbackend profile.')
     if not (1 <= account.connect_timeout <= 30 and 1 <= account.read_timeout <= 120):
         raise errors.ConfigurationError('Use 1–30 seconds to connect and 1–120 seconds to read.')
