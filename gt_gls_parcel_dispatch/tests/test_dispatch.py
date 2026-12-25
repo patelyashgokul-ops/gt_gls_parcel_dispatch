@@ -217,3 +217,43 @@ class TestDispatch(DispatchCase):
             with self.assertRaises(UnsupportedCapability):
                 method(*args)
         self.assertNotIn('sensitive', api.sanitize_error(Exception('sensitive')))
+
+    def test_picking_rule_propagates(self):
+        picking = self.delivery()
+        shipment = self.prepare(picking)
+        parcel = shipment.parcel_ids
+        event = self.env['gt.gls.tracking.event']._append_event(parcel.sudo(), 'UNKNOWN', fields.Datetime.now())
+        self.env['ir.access'].create({
+            'name': 'Fixture restriction', 'model_id': self.env.ref('stock.model_stock_picking').id,
+            'operation': 'crud', 'domain': repr([('id', '!=', picking.id)]),
+        })
+        for record in (picking, shipment, parcel, event.with_user(self.operator)):
+            self.assertFalse(record.search([('id', '=', record.id)]))
+            with self.assertRaises(AccessError):
+                record.read(['id', 'display_name'])
+        with self.assertRaises(AccessError):
+            picking.action_prepare_gls()
+
+    def test_weight_conversion(self):
+        self.env['ir.config_parameter'].set_str('product.weight_in_lbs', '1')
+        picking = self.delivery()
+        picking.sudo().move_line_ids.result_package_id.shipping_weight = 10
+        self.assertAlmostEqual(self.prepare(picking).parcel_ids.weight_kg, 4.5359237, places=4)
+
+    def test_destination_and_draft_changes(self):
+        self.customer.country_id = self.env.ref('base.fr')
+        shipment = self.prepare(self.delivery())
+        with self.assertRaisesRegex(ValidationError, 'Destination'):
+            shipment.action_ready()
+        self.assertEqual(shipment.preparation_state, 'draft')
+        with self.assertRaises(AccessError):
+            shipment.write({'parcel_ids': [Command.update(shipment.parcel_ids.id, {'remote_track_id': 'fake'})]})
+
+    def test_18_candidate_indexes(self):
+        # Real overlapping transactions also run in .test/gt177/race.py outside TransactionCase.
+        self.env.cr.execute("""SELECT indexname, indexdef FROM pg_indexes WHERE
+                            indexname IN ('gt_gls_shipment_candidate', 'gt_gls_parcel_source')""")
+        indexes = dict(self.env.cr.fetchall())
+        self.assertIn('WHERE current_candidate', indexes['gt_gls_shipment_candidate'])
+        self.assertIn('COALESCE(source_package_id', indexes['gt_gls_parcel_source'])
+        self.assertTrue(all('UNIQUE INDEX' in sql for sql in indexes.values()))

@@ -19,6 +19,12 @@ class Protected(models.AbstractModel):
     _description = 'GLS workflow boundaries'
     _check_company_auto = True
 
+    @api.model
+    def default_get(self, fields):
+        # Workflow rows must never inherit per-user ir.default values or RPC defaults.
+        return {name: field.default(self) for name in fields
+                if (field := self._fields.get(name)) and field.default}
+
     def _access_domain(self, operation):
         domain = super()._access_domain(operation)
         if self.env.su or domain.is_false():
