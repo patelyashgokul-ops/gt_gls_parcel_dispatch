@@ -22,12 +22,10 @@
                 <field name="gls_exception_count" groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_exception_count"/>
             </field>
             <xpath expr="//header" position="inside">
-                <button type="object" name="action_prepare_gls" string="Prepare GLS Shipment" groups="gt_gls_parcel_dispatch.group_operator"
-                        invisible="not gls_account_id or picking_type_code != 'outgoing' or state == 'cancel'"/>
+                <button type="object" name="action_prepare_gls" string="Prepare GLS Shipment" groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_account_id or picking_type_code != 'outgoing' or state == 'cancel'"/>
             </xpath>
             <div name="button_box" position="inside">
-                <button type="object" name="action_gls_shipments" class="oe_stat_button" icon="fa-cubes"
-                        groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_shipment_count">
+                <button type="object" name="action_gls_shipments" class="oe_stat_button" icon="fa-cubes" groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_shipment_count">
                     <field name="gls_shipment_count" widget="statinfo" string="GLS Shipments"/>
                 </button>
             </div>

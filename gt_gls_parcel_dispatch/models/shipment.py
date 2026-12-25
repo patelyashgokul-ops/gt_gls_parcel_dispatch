@@ -142,6 +142,12 @@ class Shipment(models.Model):
             if not math.isfinite(parcel.weight_kg) or parcel.weight_kg <= 0:
                 raise ValidationError(_('Parcel %s requires a measured weight in kg.', parcel.sequence))
 
+    @api.depends('current_candidate', 'parcel_ids.weight_kg', 'picking_id.state', 'picking_id.carrier_id',
+                 'picking_id.carrier_id.gls_account_id', 'picking_id.move_ids.product_uom_qty',
+                 'picking_id.move_line_ids.quantity', 'picking_id.move_line_ids.result_package_id',
+                 'picking_id.move_line_ids.result_package_id.shipping_weight',
+                 'picking_id.partner_id.write_date', 'warehouse_id.partner_id.write_date',
+                 'account_id.active', 'account_id.allowed_destination_country_ids')
     def _issues(self):
         for shipment in self:
             try:

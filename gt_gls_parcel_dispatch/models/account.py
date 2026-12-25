@@ -35,6 +35,9 @@ class Account(models.Model):
                                            compute='_configuration')
     configuration_message = fields.Char(compute='_configuration')
 
+    @api.depends('warehouse_id', 'company_id', 'api_profile', 'origin_country_id', 'environment',
+                 'shipment_endpoint', 'tracking_endpoint', 'label_format', 'shipper_contact_id',
+                 'allowed_destination_country_ids', 'connect_timeout', 'read_timeout')
     def _configuration(self):
         for account in self:
             try:

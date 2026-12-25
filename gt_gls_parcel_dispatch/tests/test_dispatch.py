@@ -257,3 +257,37 @@ class TestDispatch(DispatchCase):
         self.assertIn('WHERE current_candidate', indexes['gt_gls_shipment_candidate'])
         self.assertIn('COALESCE(source_package_id', indexes['gt_gls_parcel_source'])
         self.assertTrue(all('UNIQUE INDEX' in sql for sql in indexes.values()))
+
+    def test_cancellation_dimensions(self):
+        shipment = self.prepare(self.delivery(3))
+        first, second, third = shipment.parcel_ids.sudo()
+        first._update({'cancellation_state': 'confirmed'})
+        self.assertEqual(shipment.derived_shipment_state, 'partial')
+        second._update({'cancellation_state': 'pending'})
+        self.assertEqual(shipment.derived_shipment_state, 'cancelling')
+        third._update({'booking_state': 'uncertain'})
+        self.assertEqual(shipment.derived_shipment_state, 'exception')
+        self.assertEqual((shipment.cancelled_parcel_count, shipment.active_parcel_count,
+                          shipment.pending_cancellation_count, shipment.exception_parcel_count), (1, 2, 1, 1))
+        with self.assertRaises(AccessError):
+            first.with_user(self.manager).write({'cancellation_state': 'none'})
+        with self.assertRaises(ValidationError):
+            shipment.action_refresh()
+
+    def test_missing_product_mass(self):
+        picking = self.delivery()
+        self.product.weight = 0
+        picking.sudo().move_line_ids.result_package_id.shipping_weight = 0
+        shipment = self.prepare(picking)
+        self.assertTrue(shipment.validation_issue)
+        with self.assertRaises(ValidationError):
+            shipment.action_ready()
+        shipment.parcel_ids.write({'weight_kg': 3})
+        self.assertFalse(shipment.validation_issue)
+        shipment.action_ready()
+
+    def test_wrong_operation_identity(self):
+        shipment = self.prepare(self.delivery())
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.env['gt.gls.operation']._insert(dict(operation_type='create', account_id=self.accounts[self.b].id,
+                environment='test', shipment_id=shipment.id, request_fingerprint='b' * 64))
