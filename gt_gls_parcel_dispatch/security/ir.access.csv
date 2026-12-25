@@ -1,0 +1,15 @@
+id,name,model_id,group_id/id,operation,domain
+gls_account_read,Account visibility,gt.gls.account,group_operator,r,
+gls_account_manage,Account configuration,gt.gls.account,group_manager,cru,
+gls_reference,Deployment references,gt.gls.account.secret,group_manager,cru,
+gls_shipment,Preparation,gt.gls.shipment,group_operator,ru,
+gls_parcel,Weights,gt.gls.parcel,group_operator,ru,
+gls_event,Tracking,gt.gls.tracking.event,group_operator,r,
+gls_audit,Operations,gt.gls.operation,group_manager,r,
+company_account,GLS account isolation,gt.gls.account,,crud,"[('company_id', 'in', company_ids)]"
+company_account_secret,GLS account.secret isolation,gt.gls.account.secret,,crud,"[('company_id', 'in', company_ids)]"
+company_shipment,GLS shipment isolation,gt.gls.shipment,,crud,"[('company_id', 'in', company_ids)]"
+company_parcel,GLS parcel isolation,gt.gls.parcel,,crud,"[('company_id', 'in', company_ids)]"
+company_operation,GLS operation isolation,gt.gls.operation,,crud,"[('company_id', 'in', company_ids)]"
+company_tracking_event,GLS tracking.event isolation,gt.gls.tracking.event,,crud,"[('company_id', 'in', company_ids)]"
+gls_private_files,Reserve GLS parcel files for trusted services,ir.attachment,,crud,"[('res_model', '!=', 'gt.gls.parcel')]"
