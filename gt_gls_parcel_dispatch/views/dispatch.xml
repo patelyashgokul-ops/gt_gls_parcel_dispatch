@@ -1,0 +1,380 @@
+<odoo>
+    <record id="account_list" model="ir.ui.view">
+        <field name="name">gt.gls.account.list</field>
+        <field name="model">gt.gls.account</field>
+        <field name="arch" type="xml">
+            <list create="1" delete="0" duplicate="0" edit="1">
+                <field name="name"/>
+                <field name="company_id"/>
+                <field name="warehouse_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="configuration_state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="account_form" model="ir.ui.view">
+        <field name="name">gt.gls.account.form</field>
+        <field name="model">gt.gls.account</field>
+        <field name="arch" type="xml">
+            <form create="1" delete="0" duplicate="0" edit="1">
+            
+            <sheet><group><group>
+                <field name="name"/>
+                <field name="active"/>
+                <field name="company_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="api_profile"/>
+            </group>
+            <group>
+                <field name="warehouse_id" domain="[('company_id','=',company_id)]"/>
+                <field name="shipper_contact_id"/>
+                <field name="origin_country_id"/>
+                <field name="allowed_destination_country_ids" widget="many2many_tags" options="{'no_create':True}"/>
+            </group></group>
+            <separator string="Approved GLS services"/>
+            <group><group>
+                <field name="shipment_endpoint"/>
+                <field name="tracking_endpoint"/>
+                <field name="label_format"/>
+            </group><group>
+                <field name="connect_timeout"/>
+                <field name="read_timeout"/>
+            </group></group>
+            <group string="Deployment reference" groups="gt_gls_parcel_dispatch.group_manager">
+                <field name="secret_ids" nolabel="1"><list editable="bottom" delete="0"><field name="reference" placeholder="GT_GLS_SECRET_…"/></list></field>
+            </group>
+            <group>
+                <field name="configuration_state" widget="badge"/>
+                <field name="configuration_message"/>
+            </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="account_search" model="ir.ui.view">
+        <field name="name">gt.gls.account.search</field>
+        <field name="model">gt.gls.account</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="company_id"/>
+                <filter name="mine" string="My Company" domain="[('company_id','=',context.get('allowed_company_ids',[False])[0])]"/>
+                <separator/>
+                <filter name="test_env" string="Test" domain="[('environment','=','test')]"/>
+                <filter name="production_env" string="Production" domain="[('environment','=','production')]"/>
+                
+            </search>
+        </field>
+    </record>
+    <record id="action_account" model="ir.actions.act_window">
+        <field name="name">Accounts</field>
+        <field name="res_model">gt.gls.account</field>
+        <field name="view_mode">list,form</field>
+        
+    </record>
+    <record id="shipment_list" model="ir.ui.view">
+        <field name="name">gt.gls.shipment.list</field>
+        <field name="model">gt.gls.shipment</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" duplicate="0" edit="1" decoration-danger="derived_shipment_state == 'exception'">
+                <field name="name"/>
+                <field name="picking_id"/>
+                <field name="account_id"/>
+                <field name="company_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="parcel_count"/>
+                <field name="total_weight_kg"/>
+                <field name="exception_parcel_count"/>
+                <field name="derived_shipment_state" widget="badge"/>
+                <field name="current_candidate"/>
+            </list>
+        </field>
+    </record>
+    <record id="shipment_form" model="ir.ui.view">
+        <field name="name">gt.gls.shipment.form</field>
+        <field name="model">gt.gls.shipment</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" duplicate="0" edit="1">
+            <header>
+                <button name="action_ready" type="object" string="Mark Ready" class="oe_highlight" invisible="not current_candidate or preparation_state != 'draft'"/>
+                <button name="action_refresh" type="object" string="Refresh from Delivery" invisible="not current_candidate" confirm="Rebuild the draft from current delivery data? Re-enter manual weights on the new preparation."/>
+                <field name="preparation_state" widget="statusbar" readonly="1"/>
+            </header>
+            <sheet><div class="alert alert-warning" role="alert" invisible="not validation_issue"><field name="validation_issue" readonly="1"/></div>
+            <group><group>
+                <field name="name" readonly="1"/>
+                <field name="picking_id" readonly="1"/>
+                <field name="account_id" readonly="1"/>
+                <field name="environment" widget="badge" readonly="1"/>
+                <field name="carrier_id" readonly="1"/>
+                <field name="warehouse_id" readonly="1"/>
+            </group><group>
+                <field name="derived_shipment_state" widget="badge" readonly="1"/>
+                <field name="parcel_count" readonly="1"/>
+                <field name="active_parcel_count" readonly="1"/>
+                <field name="cancelled_parcel_count" readonly="1"/>
+                <field name="pending_cancellation_count" readonly="1"/>
+                <field name="exception_parcel_count" readonly="1"/>
+                <field name="total_weight_kg" readonly="1"/>
+            </group></group>
+            <notebook>
+                <page string="Parcels">
+                    <p>For loose goods, enter the measured weight of one parcel. Ready confirms local checks only.</p>
+                    <field name="parcel_ids" readonly="preparation_state != 'draft' or not current_candidate">
+                        <list editable="bottom" create="0" delete="0">
+                            <field name="sequence" readonly="1"/>
+                            <field name="name" readonly="1"/>
+                            <field name="source_package_id" readonly="1"/>
+                            <field name="weight_kg"/>
+                            <field name="operational_status" widget="badge" readonly="1"/>
+                        </list>
+                    </field>
+                </page>
+                <page string="Addresses"><group><group>
+                <field name="recipient_name" readonly="1"/>
+                <field name="recipient_street" readonly="1"/>
+                <field name="recipient_street2" readonly="1"/>
+                <field name="recipient_zip" readonly="1"/>
+                <field name="recipient_city" readonly="1"/>
+                <field name="recipient_country_id" readonly="1"/>
+                <field name="recipient_phone" readonly="1"/>
+                <field name="recipient_email" readonly="1"/>
+            </group><group>
+                <field name="sender_name" readonly="1"/>
+                <field name="sender_street" readonly="1"/>
+                <field name="sender_street2" readonly="1"/>
+                <field name="sender_zip" readonly="1"/>
+                <field name="sender_city" readonly="1"/>
+                <field name="sender_country_id" readonly="1"/>
+            </group></group></page>
+                <page string="Preparation"><group>
+                <field name="company_id" readonly="1"/>
+                <field name="prepared_by_id" readonly="1"/>
+                <field name="prepared_at" readonly="1"/>
+                <field name="shipping_date" readonly="1"/>
+                <field name="current_candidate" readonly="1"/>
+            </group></page>
+                <page string="Tracking"><field name="event_ids" readonly="1"/></page>
+                <page string="Operations" groups="gt_gls_parcel_dispatch.group_manager"><field name="operation_ids" readonly="1"/></page>
+            </notebook></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="shipment_search" model="ir.ui.view">
+        <field name="name">gt.gls.shipment.search</field>
+        <field name="model">gt.gls.shipment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="picking_id"/>
+                <filter name="mine" string="My Company" domain="[('company_id','=',context.get('allowed_company_ids',[False])[0])]"/>
+                <separator/>
+                <filter name="test_env" string="Test" domain="[('environment','=','test')]"/>
+                <filter name="production_env" string="Production" domain="[('environment','=','production')]"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('preparation_state','=','draft')]"/>
+                <filter name="ready" string="Ready" domain="[('preparation_state','=','ready')]"/>
+                <filter name="exceptions" string="Exceptions" domain="[('derived_shipment_state','=','exception')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_shipment" model="ir.actions.act_window">
+        <field name="name">Shipments</field>
+        <field name="res_model">gt.gls.shipment</field>
+        <field name="view_mode">list,form</field>
+        
+    </record>
+    <record id="action_exceptions" model="ir.actions.act_window">
+        <field name="name">Exceptions</field>
+        <field name="res_model">gt.gls.shipment</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('derived_shipment_state','=','exception')]</field>
+    </record>
+    <record id="parcel_list" model="ir.ui.view">
+        <field name="name">gt.gls.parcel.list</field>
+        <field name="model">gt.gls.parcel</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" duplicate="0" edit="1" decoration-danger="operational_status == 'exception'">
+                <field name="name"/>
+                <field name="shipment_id"/>
+                <field name="source_package_id"/>
+                <field name="weight_kg"/>
+                <field name="environment" widget="badge"/>
+                <field name="remote_track_id"/>
+                <field name="operational_status" widget="badge"/>
+                <field name="exception_message"/>
+            </list>
+        </field>
+    </record>
+    <record id="parcel_form" model="ir.ui.view">
+        <field name="name">gt.gls.parcel.form</field>
+        <field name="model">gt.gls.parcel</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" duplicate="0" edit="1">
+            
+            <sheet><group><group>
+                <field name="name" readonly="1"/>
+                <field name="shipment_id" readonly="1"/>
+                <field name="picking_id" readonly="1"/>
+                <field name="source_package_id" readonly="1"/>
+                <field name="environment" widget="badge" readonly="1"/>
+                <field name="preparation_state" readonly="1"/>
+            </group>
+            <group>
+                <field name="operational_status" widget="badge" readonly="1"/>
+                <field name="booking_state" readonly="1"/>
+                <field name="cancellation_state" readonly="1"/>
+                <field name="transport_state" readonly="1"/>
+                <field name="remote_track_id" readonly="1"/>
+                <field name="remote_parcel_number" readonly="1"/>
+                <field name="exception_message" readonly="1"/>
+            </group></group>
+            <group><field name="weight_kg" readonly="preparation_state != 'draft'"/></group>
+            <field name="event_ids" readonly="1"/></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="parcel_search" model="ir.ui.view">
+        <field name="name">gt.gls.parcel.search</field>
+        <field name="model">gt.gls.parcel</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="shipment_id"/>
+                <filter name="mine" string="My Company" domain="[('company_id','=',context.get('allowed_company_ids',[False])[0])]"/>
+                <separator/>
+                <filter name="test_env" string="Test" domain="[('environment','=','test')]"/>
+                <filter name="production_env" string="Production" domain="[('environment','=','production')]"/>
+                <separator/>
+                <filter name="draft" string="Draft" domain="[('preparation_state','=','draft')]"/>
+                <filter name="ready" string="Ready" domain="[('preparation_state','=','ready')]"/>
+                <filter name="exceptions" string="Exceptions" domain="[('operational_status','=','exception')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_parcel" model="ir.actions.act_window">
+        <field name="name">Parcels</field>
+        <field name="res_model">gt.gls.parcel</field>
+        <field name="view_mode">list,form</field>
+        
+    </record>
+    <record id="operation_list" model="ir.ui.view">
+        <field name="name">gt.gls.operation.list</field>
+        <field name="model">gt.gls.operation</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" duplicate="0" edit="0">
+                <field name="operation_key"/>
+                <field name="account_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="shipment_id"/>
+                <field name="parcel_id"/>
+                <field name="operation_type"/>
+                <field name="operation_state" widget="badge"/>
+                <field name="requested_at"/>
+                <field name="reconciliation_required"/>
+            </list>
+        </field>
+    </record>
+    <record id="operation_form" model="ir.ui.view">
+        <field name="name">gt.gls.operation.form</field>
+        <field name="model">gt.gls.operation</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" duplicate="0" edit="0">
+            
+            <sheet><group>
+                <field name="operation_key"/>
+                <field name="account_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="shipment_id"/>
+                <field name="parcel_id"/>
+                <field name="operation_type"/>
+                <field name="operation_state" widget="badge"/>
+                <field name="requested_at"/>
+                <field name="reconciliation_required"/>
+                <field name="requested_by_id"/>
+                <field name="started_at"/>
+                <field name="completed_at"/>
+                <field name="attempt_count"/>
+                <field name="http_status"/>
+                <field name="sanitized_message"/>
+                <field name="next_review_at"/>
+            </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="operation_search" model="ir.ui.view">
+        <field name="name">gt.gls.operation.search</field>
+        <field name="model">gt.gls.operation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="operation_key"/>
+                <field name="account_id"/>
+                <filter name="mine" string="My Company" domain="[('company_id','=',context.get('allowed_company_ids',[False])[0])]"/>
+                <separator/>
+                <filter name="test_env" string="Test" domain="[('environment','=','test')]"/>
+                <filter name="production_env" string="Production" domain="[('environment','=','production')]"/>
+                
+            </search>
+        </field>
+    </record>
+    <record id="action_operation" model="ir.actions.act_window">
+        <field name="name">Operation History</field>
+        <field name="res_model">gt.gls.operation</field>
+        <field name="view_mode">list,form</field>
+        
+    </record>
+    <record id="tracking_event_list" model="ir.ui.view">
+        <field name="name">gt.gls.tracking.event.list</field>
+        <field name="model">gt.gls.tracking.event</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" duplicate="0" edit="0">
+                <field name="parcel_id"/>
+                <field name="account_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="event_datetime"/>
+                <field name="provider_status"/>
+                <field name="normalized_status" widget="badge"/>
+                <field name="event_location"/>
+            </list>
+        </field>
+    </record>
+    <record id="tracking_event_form" model="ir.ui.view">
+        <field name="name">gt.gls.tracking.event.form</field>
+        <field name="model">gt.gls.tracking.event</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0" duplicate="0" edit="0">
+            
+            <sheet><group>
+                <field name="parcel_id"/>
+                <field name="account_id"/>
+                <field name="environment" widget="badge"/>
+                <field name="event_datetime"/>
+                <field name="provider_status"/>
+                <field name="normalized_status" widget="badge"/>
+                <field name="event_location"/>
+                <field name="retrieved_at"/>
+            </group></sheet>
+            </form>
+        </field>
+    </record>
+    <record id="tracking_event_search" model="ir.ui.view">
+        <field name="name">gt.gls.tracking.event.search</field>
+        <field name="model">gt.gls.tracking.event</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="parcel_id"/>
+                <field name="account_id"/>
+                <filter name="mine" string="My Company" domain="[('company_id','=',context.get('allowed_company_ids',[False])[0])]"/>
+                <separator/>
+                <filter name="test_env" string="Test" domain="[('environment','=','test')]"/>
+                <filter name="production_env" string="Production" domain="[('environment','=','production')]"/>
+                
+            </search>
+        </field>
+    </record>
+    <record id="action_tracking_event" model="ir.actions.act_window">
+        <field name="name">Tracking Events</field>
+        <field name="res_model">gt.gls.tracking.event</field>
+        <field name="view_mode">list,form</field>
+        
+    </record>
+</odoo>

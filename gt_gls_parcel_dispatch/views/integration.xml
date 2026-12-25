@@ -1,0 +1,36 @@
+<odoo>
+    <record id="carrier_form" model="ir.ui.view">
+        <field name="name">delivery.carrier.form.gls</field>
+        <field name="model">delivery.carrier</field>
+        <field name="inherit_id" ref="delivery.view_delivery_carrier_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="before">
+                <group groups="gt_gls_parcel_dispatch.group_manager" invisible="delivery_type not in ('fixed','base_on_rule')">
+                    <field name="gls_account_id" domain="[('company_id','=',company_id)]" options="{'no_create':True}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+    <record id="picking_form" model="ir.ui.view">
+        <field name="name">stock.picking.form.gls</field>
+        <field name="model">stock.picking</field>
+        <field name="inherit_id" ref="stock_delivery.view_picking_withcarrier_out_form"/>
+        <field name="arch" type="xml">
+            <field name="carrier_id" position="after">
+                <field name="gls_account_id" groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_account_id"/>
+                <field name="gls_parcel_count" groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_shipment_count"/>
+                <field name="gls_exception_count" groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_exception_count"/>
+            </field>
+            <xpath expr="//header" position="inside">
+                <button type="object" name="action_prepare_gls" string="Prepare GLS Shipment" groups="gt_gls_parcel_dispatch.group_operator"
+                        invisible="not gls_account_id or picking_type_code != 'outgoing' or state == 'cancel'"/>
+            </xpath>
+            <div name="button_box" position="inside">
+                <button type="object" name="action_gls_shipments" class="oe_stat_button" icon="fa-cubes"
+                        groups="gt_gls_parcel_dispatch.group_operator" invisible="not gls_shipment_count">
+                    <field name="gls_shipment_count" widget="statinfo" string="GLS Shipments"/>
+                </button>
+            </div>
+        </field>
+    </record>
+</odoo>

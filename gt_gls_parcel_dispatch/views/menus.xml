@@ -1,0 +1,12 @@
+<odoo>
+    <menuitem id="root" name="GLS Dispatch" groups="group_operator" sequence="38"/>
+    <menuitem id="operations" name="Operations" parent="root" sequence="10"/>
+    <menuitem id="monitoring" name="Monitoring" parent="root" sequence="20"/>
+    <menuitem id="configuration" name="Configuration" parent="root" groups="group_manager" sequence="30"/>
+    <menuitem id="menu_account" name="GLS Accounts" action="action_account" parent="configuration" sequence="20"/>
+    <menuitem id="menu_shipment" name="Shipments" action="action_shipment" parent="operations" sequence="10"/>
+    <menuitem id="menu_parcel" name="Parcels" action="action_parcel" parent="operations" sequence="20"/>
+    <menuitem id="menu_operation" name="Operation History" action="action_operation" parent="monitoring" sequence="20" groups="group_manager"/>
+    <menuitem id="menu_tracking_event" name="Tracking Events" action="action_tracking_event" parent="monitoring" sequence="10"/>
+    <menuitem id="menu_exceptions" name="Exceptions" action="action_exceptions" parent="operations" sequence="30"/>
+</odoo>
